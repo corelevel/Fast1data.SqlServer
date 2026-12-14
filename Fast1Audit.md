@@ -37,6 +37,7 @@ The module login needs permission to execute:
 
 - `dbo.stp_get_import_state`
 - `dbo.stp_import_audit_files`
+- `dbo.stp_mark_audit_file_stale`
 
 The module's database user also needs `EXECUTE` and `REFERENCES` on the table type `dbo.guid_array`, or equivalent permissions on its schema or database, because `dbo.stp_get_import_state` receives a table-valued parameter of that type. Procedure execution permissions alone do not grant these type permissions. See Microsoft's [table-valued parameter permissions reference](https://learn.microsoft.com/en-us/sql/relational-databases/tables/use-table-valued-parameters-database-engine#permissions).
 
@@ -67,13 +68,15 @@ Get-Help Invoke-Fast1Audit -Full
 
 For each unique audit GUID discovered in the directory, the module:
 
-1. Retrieves the last saved filename and offset
-2. Calls `sys.fn_get_audit_file` through `dbo.stp_import_audit_files`
+1. Retrieves the latest saved filename and offset per audit, excluding stale checkpoints
+2. Calls `sys.fn_get_audit_file` through `dbo.stp_import_audit_files` with the audit's wildcard file pattern and saved position
 3. Applies the configured ignore rules
 4. Inserts accepted records into `dbo.fast1_audit`
 5. Updates the checkpoint in `dbo.import_state`
 
 The checkpoint advances for every processed record, including ignored records. This prevents ignored records at the end of a file from being read repeatedly.
+
+If a successful discovery no longer lists the latest saved file, the module calls `dbo.stp_mark_audit_file_stale` to mark its checkpoint `is_stale = 1`, warns with the missing filename and audit GUID, and replays the available files for that audit using the existing wildcard import. Every audit row and checkpoint row is retained, so replay can add duplicates. Stale checkpoints are excluded from future resume lookups. Other checkpoints remain active. Marking a file stale and importing its audit are separate operations: a later import failure leaves the stale marker and any earlier successful imports committed. Discovery failures, permission errors, unreadable files, invalid offsets in existing files, and other SQL failures remain errors.
 
 With `-Verbose`, progress resembles:
 

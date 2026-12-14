@@ -5,7 +5,7 @@ Retrieves saved import state for audit GUIDs.
 .DESCRIPTION
 Calls dbo.stp_get_import_state with the supplied audit GUIDs and returns a
 dictionary keyed by audit GUID. Each value contains the last file name and file
-offset saved for that audit.
+offset saved for that audit, excluding checkpoints marked stale.
 
 .PARAMETER SqlConn
 Specifies an open Microsoft.Data.SqlClient connection to the Fast1 Audit
