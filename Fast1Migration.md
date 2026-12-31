@@ -256,10 +256,9 @@ transaction state cannot reach history or later files. Pooling may reuse a physi
 session after resetting its state; a unique SPID across files is not required.
 
 The public owner forwards its original connection string unchanged for every file.
-The executor rejects blank input and locally validates syntax, keywords and typed
-option values with SqlConnectionStringBuilder, including for empty files. It then
-reads and validates the complete script before allocating SQL resources. Invalid
-and zero-batch files open no execution connection and perform no login probe.
+The executor reads and validates the complete script before allocating SQL resources.
+Rejected and zero-batch scripts open no execution connection and perform no login probe;
+zero-batch scripts do not validate connection-string contents beyond mandatory parameter binding.
 
 For each executable file, the executor suppresses ambient transactions, creates and
 opens a connection from that original string, then creates one command with timeout
