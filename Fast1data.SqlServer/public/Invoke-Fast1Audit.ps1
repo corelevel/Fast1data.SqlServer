@@ -7,6 +7,11 @@ Discovers SQL Server Audit files in a folder, retrieves the saved import state
 for each unique audit GUID, imports new records, and reports processed and
 imported record counts through the verbose stream.
 
+If the saved file is missing from a successful discovery, marks its checkpoint
+stale and replays available files for that audit with a warning. Audit rows and
+checkpoint rows are retained; duplicates are possible. Stale checkpoints are
+excluded from future resume lookups. Other failures remain errors.
+
 Discovery supports Windows local/UNC folders and Linux UNC shares. Linux
 requires smbclient in PATH and supplied listing credentials. A successful
 listing with no matching filenames returns without importing; invalid requests
@@ -84,9 +89,23 @@ function Invoke-Fast1Audit {
 
 		foreach ($auditGuid in $auditsToProcess) {
 			$importState = $null
-			$res = $null
-			if ($importStatesMap.TryGetValue($auditGuid, [ref]$importState)) {
-				$res = Import-SqlAuditFile -SqlConn $sqlConn -Folder $Folder `
+			if ($importStatesMap.TryGetValue($auditGuid, [ref]$importState) -and
+				$auditFiles.FileName -notcontains $importState.FileName) {
+				Invoke-Fast1GenericSqlQuery -SqlConn $sqlConn `
+					-Query 'dbo.stp_mark_audit_file_stale' `
+					-CommandType StoredProcedure `
+					-Parameters @{file_name = New-Fast1GenericSqlParam -Type NVarChar -Size 260 -Value $importState.FileName}
+				Write-LogMessage -Level Warning `
+					-Message (
+						"Saved audit file '$($importState.FileName)' is missing from discovery for audit '$auditGuid'. " +
+						'Marked its checkpoint stale. Replaying available files for this audit. All audit and checkpoint rows are retained; duplicates are possible.'
+					)
+				$importState = $null
+			}
+
+			if ($null -ne $importState) {
+				$res = Import-SqlAuditFile -SqlConn $sqlConn `
+					-Folder $Folder `
 					-AuditGuid $auditGuid `
 					-FileName $importState.FileName `
 					-FileOffset $importState.AuditFileOffset

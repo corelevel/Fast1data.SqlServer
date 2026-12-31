@@ -106,7 +106,8 @@ begin
 		[file_name]			nvarchar(260) not null,
 		audit_file_offset	bigint not null,
 		audit_guid			uniqueidentifier not null,
-		modified_at			datetime2(7) not null
+		modified_at			datetime2(7) not null,
+		is_stale			bit not null constraint df_import_state__is_stale default (0)
 	)
 
 	alter table dbo.import_state add constraint pk_import_state primary key nonclustered (import_state_id)

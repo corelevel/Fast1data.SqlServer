@@ -197,8 +197,24 @@ from	(
 				max(ist_.[file_name]) [file_name]
 		from	dbo.import_state ist_
 		where exists(select 1 from @audit_guids v where v.[value] = ist_.audit_guid)
+			and ist_.is_stale = 0
 		group by ist_.audit_guid
 		) agg
 		join dbo.import_state ist
 		on ist.[file_name] = agg.[file_name]
+go
+
+if not exists (select 1 from INFORMATION_SCHEMA.ROUTINES where ROUTINE_NAME = 'stp_mark_audit_file_stale' and ROUTINE_SCHEMA = 'dbo' and ROUTINE_TYPE = 'PROCEDURE')
+begin
+	exec sp_executesql N'create procedure dbo.stp_mark_audit_file_stale as select ''Fake procedure to be replaced by alter script'''
+end
+go
+alter procedure dbo.stp_mark_audit_file_stale
+	@file_name nvarchar(260)
+as
+set nocount on
+
+update dbo.import_state
+set is_stale = 1, modified_at = sysutcdatetime()
+where [file_name] = @file_name and is_stale = 0
 go

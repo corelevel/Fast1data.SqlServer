@@ -11,7 +11,7 @@
 RootModule = 'Fast1data.SqlServer.psm1'
 
 # Version number of this module.
-ModuleVersion = '0.3.0'
+ModuleVersion = '0.4.0'
 
 # Supported PSEditions
 CompatiblePSEditions = @('Core')
@@ -121,7 +121,17 @@ PrivateData = @{
 		# IconUri = ''
 
 		# ReleaseNotes of this module
-		ReleaseNotes = '0.3.0: Added per-table dbo.SourceTable.BulkCopyTimeout in seconds for source-key, destination-key and archive-data copies.
+		ReleaseNotes = '0.4.0: Added recovery when successful audit discovery no longer lists the saved checkpoint file.
+		Marks the missing file checkpoint stale, warns, and replays available files for that audit; all audit and checkpoint rows
+		are retained, so duplicates are possible. Stale checkpoints are excluded from future resume lookups.
+		Stale marking and import are separate operations; a later import failure leaves the stale marker committed.
+		Discovery failures, unreadable files, invalid offsets in existing files, and other SQL failures remain errors.
+		Before upgrading existing audit databases, manually add dbo.import_state.is_stale as bit NOT NULL with a default of 0
+		and backfill existing rows to 0, then deploy schema/audit/sprocs.sql and grant EXECUTE on dbo.stp_mark_audit_file_stale.
+		The audit table setup script remains create-only and does not upgrade existing tables.
+		Expanded command-help examples and clarified audit, migration, and archiving setup and permissions.
+
+		0.3.0: Added per-table dbo.SourceTable.BulkCopyTimeout in seconds for source-key, destination-key and archive-data copies.
 		Omitted inserts default to 30; zero allows unlimited bulk waiting; negatives and explicit nulls are rejected.
 		Ordinary query timeouts remain unchanged. Existing installations require manual storage preparation, backfill of every old row
 		to 30, and deployment of the updated dbo.stp_GetSourceTable before using this version. Table setup remains create-only.
